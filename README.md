@@ -6,10 +6,10 @@
         <a href="https://www.cloudflare.com/" target="_blank">
             <img src="https://img.shields.io/badge/Cloudflare-F38020?labelColor=F38020&amp;color=F38020&amp;logo=cloudflare&amp;logoColor=white" alt="Cloudflare" />
         </a>
-        <a href="https://github.com/maillab/cloud-mail/releases" target="_blank" >
-            <img src="https://img.shields.io/github/v/release/maillab/cloud-mail?logo=github&amp;logoColor=white" alt="releases" />
+        <a href="https://github.com/HChen-7419/cloud-mail/releases" target="_blank" >
+            <img src="https://img.shields.io/badge/GitHub-Releases-24292f?logo=github&amp;logoColor=white" alt="Releases" />
         </a>
-        <a href="https://github.com/maillab/cloud-mail/tree/main?tab=MIT-1-ov-file" target="_blank" >
+        <a href="LICENSE">
             <img src="https://img.shields.io/badge/license-MIT-green" />
         </a>  
     </p>
