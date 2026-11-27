@@ -1,31 +1,62 @@
 <template>
-  <div class="header" :class="!hasPerm('email:send') ? 'not-send' : ''">
+  <div class="header">
     <div class="header-btn">
-      <hanburger @click="changeAside"></hanburger>
-      <span class="breadcrumb-item">{{ $t(route.meta.title) }}</span>
-    </div>
-    <div v-perm="'email:send'" class="writer-box" @click="openSend">
-      <div class="writer">
-        <Icon icon="material-symbols:edit-outline-sharp" width="22" height="22"/>
+      <hamburger class="drawer-trigger" :is-active="uiStore.asideShow" @toggle-click="changeAside"/>
+      <div class="heading">
+        <h1 class="breadcrumb-item">{{ $t(route.meta.title) }}</h1>
+        <button v-if="showMailboxPicker" type="button" class="mailbox-trigger"
+                :aria-label="$t('mailboxes') + ': ' + activeAddress" aria-haspopup="dialog"
+                :aria-expanded="uiStore.accountShow" @click="uiStore.accountShow = true">
+          <span>{{ activeAddress || $t('mailboxes') }}</span>
+          <Icon icon="lucide:chevron-down" width="16" height="16" aria-hidden="true"/>
+        </button>
       </div>
     </div>
+    <div v-perm="'email:send'" class="writer-box" :class="{'sidebar-collapsed': !uiStore.asideShow}">
+      <el-button
+        class="writer ag-icon-button"
+        size="default"
+        :aria-label="$t('compose')"
+        @click="openSend"
+      >
+        <el-icon :size="23">
+          <Icon icon="lucide:square-pen"/>
+        </el-icon>
+      </el-button>
+    </div>
+    <email-search
+      v-if="showInboxSearch"
+      :store="emailStore"
+      :search-options="inboxSearchOptions"
+      @search="returnToList('email')"
+      @reset="returnToList('email')"
+    />
+    <email-search
+      v-else-if="showSentSearch"
+      :store="sendStore"
+      :search-options="sentSearchOptions"
+      @search="returnToList('send')"
+      @reset="returnToList('send')"
+    />
+    <all-email-search
+      v-else-if="showAllMailSearch"
+      @search="returnToList('all-email')"
+      @reset="returnToList('all-email')"
+    />
     <div class="toolbar">
-      <div v-if="uiStore.dark" class="sun-icon icon-item" @click="openDark($event)">
-        <Icon icon="mingcute:sun-fill"/>
-      </div>
-      <div v-else class="dark-icon icon-item" @click="openDark($event)">
-        <Icon icon="solar:moon-linear"/>
-      </div>
-      <div class="notice icon-item" @click="openNotice">
-        <Icon icon="streamline-plump:announcement-megaphone"/>
-      </div>
-      <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" :teleported="false" popper-class="detail-dropdown">
-        <div class="avatar" @click="userInfoHide" >
+      <el-dropdown
+        ref="userDropdownRef"
+        trigger="click"
+        :teleported="false"
+        popper-class="detail-dropdown"
+        @visible-change="userCardVisible = $event"
+      >
+        <button type="button" class="avatar" :aria-label="$t('userDetails')">
           <div class="avatar-text">
             <div>{{ formatName(userStore.user.email) }}</div>
           </div>
-          <Icon class="setting-icon" icon="mingcute:down-small-fill" width="24" height="24"/>
-        </div>
+          <Icon class="setting-icon" icon="lucide:chevron-down" width="16" height="16"/>
+        </button>
         <template #dropdown>
           <div class="user-details">
             <div class="details-avatar">
@@ -74,26 +105,69 @@
 
 <script setup>
 import router from "@/router";
-import hanburger from '@/components/hamburger/index.vue'
+import hamburger from '@/components/hamburger/index.vue'
 import {logout} from "@/request/login.js";
 import {Icon} from "@iconify/vue";
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
+import {useAccountStore} from "@/store/account.js";
 import {useRoute} from "vue-router";
-import {computed, ref} from "vue";
+import {computed, onBeforeUnmount, onMounted, ref} from "vue";
 import {useSettingStore} from "@/store/setting.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {setExtend} from "@/utils/day.js"
+import emailSearch from '@/components/email-search/index.vue'
+import allEmailSearch from '@/components/all-email-search/index.vue'
+import {useEmailStore} from '@/store/email.js'
+import {useSendStore} from '@/store/send.js'
 
 const {t} = useI18n();
 const route = useRoute();
 const settingStore = useSettingStore();
 const userStore = useUserStore();
+const accountStore = useAccountStore()
 const uiStore = useUiStore();
+const emailStore = useEmailStore()
+const sendStore = useSendStore()
 const logoutLoading = ref(false)
-const userInfoShow = ref(false)
-const userinfoRef = ref({})
+const userDropdownRef = ref(null)
+const userCardVisible = ref(false)
+const outsidePointerEvents = ['mousedown', 'pointerup', 'mouseup', 'click', 'pointercancel']
+let blockOutsideClick = false
+const inboxSearchOptions = computed(() => [
+  {label: t('subject'), type: 'subject'},
+  {label: t('searchSummaryContent'), type: 'content'},
+  {label: t('sender'), type: 'sender'},
+  {label: t('searchSenderAddress'), type: 'senderAddress'},
+])
+const sentSearchOptions = computed(() => [
+  {label: t('subject'), type: 'subject'},
+  {label: t('searchSummaryContent'), type: 'content'},
+  {label: t('searchRecipientAddress'), type: 'recipientAddress'},
+])
+const showInboxSearch = computed(() =>
+  route.meta.name === 'email' || isMailboxDetail('inbox')
+)
+const showSentSearch = computed(() =>
+  route.meta.name === 'send' || isMailboxDetail('sent')
+)
+const showAllMailSearch = computed(() =>
+  route.meta.name === 'all-email' || isMailboxDetail('all-mail')
+)
+const showMailboxPicker = computed(() =>
+  ['email', 'send'].includes(route.name) && settingStore.settings.manyEmail === 0 && hasPerm('account:query')
+)
+const activeAddress = computed(() => accountStore.currentAccount?.email || userStore.user.account?.email || '')
+
+function isMailboxDetail(mailbox) {
+  return route.meta.name === 'content' && route.params.mailbox === mailbox
+}
+
+function returnToList(listName) {
+  if (route.meta.name !== 'content') return
+  router.push({name: listName})
+}
 
 const accountCount = computed(() => {
   return userStore.user.role.accountCount
@@ -156,14 +230,6 @@ const sendCount = computed(() => {
   return userStore.user.sendCount + '/' + userStore.user.role.sendCount
 })
 
-function userInfoHide(e) {
-    if (userInfoShow.value) {
-        userinfoRef.value.handleClose()
-    } else {
-        userinfoRef.value.handleOpen()
-    }
-}
-
 async function copyEmail(email) {
   try {
     await navigator.clipboard.writeText(email);
@@ -187,51 +253,6 @@ function changeLang(lang) {
   settingStore.lang = lang
 }
 
-function openNotice() {
-  uiStore.showNotice()
-}
-
-function openDark(e) {
-
-  const nextIsDark = !uiStore.dark
-  const root = document.documentElement
-
-  if (!document.startViewTransition) {
-    switchDark(nextIsDark, root);
-    return
-  }
-
-  const x = e.clientX
-  const y = e.clientY
-
-  const maxX = Math.max(x, window.innerWidth - x)
-  const maxY = Math.max(y, window.innerHeight - y)
-  const endRadius = Math.hypot(maxX, maxY)
-
-  // 标记切换目标，供 CSS 选择器使用
-  root.setAttribute('data-theme-to', nextIsDark ? 'dark' : 'light')
-  root.style.setProperty('--vt-x', `${x}px`)
-  root.style.setProperty('--vt-y', `${y}px`)
-  root.style.setProperty('--vt-end-radius', `${endRadius + 10}px`)
-
-  const transition = document.startViewTransition(() => {
-    switchDark(nextIsDark, root);
-  })
-
-  transition.finished.finally(() => {
-    // 清理标记
-    root.removeAttribute('data-theme-to')
-  })
-}
-
-function switchDark(nextIsDark, root) {
-  root.setAttribute('class', nextIsDark ? 'dark' : '')
-  const metaTag = document.getElementById('theme-color-meta');
-  const isMobile =  !window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-  metaTag.setAttribute('content', nextIsDark ? (isMobile ? '#141414' : '#000000') : (isMobile ? '#FFFFFF' : '#F1F1F1'));
-  uiStore.dark = nextIsDark
-}
-
 function openSend() {
   uiStore.writerRef.open()
 }
@@ -251,8 +272,49 @@ function clickLogout() {
 }
 
 function formatName(email) {
-  return email[0]?.toUpperCase() || ''
+  return email?.[0]?.toUpperCase() || ''
 }
+
+function isInsideUserCard(target) {
+  const element = target instanceof Element ? target : target?.parentElement
+  if (!(element instanceof Element)) return false
+  if (userDropdownRef.value?.$el?.contains(element)) return true
+  return !!element.closest('.detail-dropdown')
+}
+
+function handleUserCardPointerDown(event) {
+  blockOutsideClick = userCardVisible.value && !isInsideUserCard(event.target)
+  if (!blockOutsideClick) return
+
+  event.preventDefault()
+  event.stopPropagation()
+  userDropdownRef.value?.handleClose()
+}
+
+function handleUserCardPointerEvent(event) {
+  if (!blockOutsideClick) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.type === 'pointerup' || event.type === 'pointercancel') {
+    setTimeout(() => {
+      blockOutsideClick = false
+    })
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handleUserCardPointerDown, true)
+  outsidePointerEvents.forEach(type => {
+    document.addEventListener(type, handleUserCardPointerEvent, true)
+  })
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleUserCardPointerDown, true)
+  outsidePointerEvents.forEach(type => {
+    document.removeEventListener(type, handleUserCardPointerEvent, true)
+  })
+})
 
 </script>
 <style>
@@ -361,35 +423,51 @@ function formatName(email) {
   display: grid;
   height: 100%;
   gap: 10px;
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: auto 1fr;
+  position: relative;
 }
 
-.header.not-send {
-  grid-template-columns: auto 1fr;
+@media (max-width: 767px) {
+  .header {
+    display: flex;
+    align-items: center;
+  }
+
+  .header-btn {
+    flex: 1;
+  }
+
+  .toolbar {
+    padding-left: 5px;
+    flex-shrink: 0;
+  }
 }
 
 .writer-box {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 5px;
+  display: none;
 
-  .writer {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    color: #ffffff;
-    background: linear-gradient(135deg, #1890ff, #3a80dd);
-    transition: all 0.3s ease;
+  @media (max-width: 767px) {
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    margin-left: 0;
+    flex-shrink: 0;
 
-    .writer-text {
-      margin-left: 15px;
-      font-size: 14px;
-      font-weight: bold;;
+    .writer {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      --el-button-bg-color: transparent;
+      --el-button-border-color: transparent;
+      --el-button-hover-bg-color: transparent;
+      --el-button-hover-border-color: transparent;
+      --el-button-active-bg-color: transparent;
+      --el-button-active-border-color: transparent;
+      --el-button-outline-color: transparent;
     }
   }
 }
@@ -413,6 +491,7 @@ function formatName(email) {
 .toolbar {
   display: flex;
   justify-content: end;
+  align-items: center;
   gap: 15px;
   @media (max-width: 767px) {
     gap: 10px;
@@ -433,29 +512,17 @@ function formatName(email) {
     background: var(--base-fill);
   }
 
-  .notice {
-    font-size: 22px;
-    margin-right: 4px;
-  }
-
-  .dark-icon {
-    font-size: 20px;
-  }
-
-  .sun-icon {
-    font-size: 24px;
-  }
-
   .avatar {
     display: flex;
     align-items: center;
     cursor: pointer;
 
     .avatar-text {
+      box-sizing: border-box;
       background: var(--el-bg-color);
       color: var(--el-text-color-primary);
-      height: 30px;
-      width: 30px;
+      height: 32px;
+      width: 32px;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -473,7 +540,64 @@ function formatName(email) {
 
 }
 
-.el-tooltip__trigger:first-child:focus-visible {
-  outline: unset;
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px;
+}
+
+.header-btn { gap: 6px; }
+.heading { min-width: 0; text-align: start; }
+.breadcrumb-item { font-size: 20px; font-weight: 650; }
+.mailbox-trigger { display: none; }
+.writer-box { order: 2; }
+.writer-box.sidebar-collapsed { display: flex; }
+
+.writer-box .writer {
+  border: 0;
+  background: var(--ag-accent-soft);
+  color: var(--ag-accent-text);
+}
+
+.writer-box .writer:hover { background: var(--ag-accent-fill); color: #fff; }
+.toolbar { order: 3; margin-inline-start: auto; flex: none; }
+.toolbar .avatar { justify-content: center; min-width: 44px; min-height: 44px; color: var(--ag-text-muted); }
+.toolbar .avatar .avatar-text { border: 0; border-radius: var(--ag-radius-pill); background: var(--ag-fill); font-weight: 600; }
+.toolbar .avatar:hover .avatar-text { background: var(--ag-accent-soft); color: var(--ag-accent-text); }
+.user-details .details-avatar { border: 0; border-radius: var(--ag-radius-pill); background: var(--ag-accent-soft); color: var(--ag-accent-text); }
+.user-details .logout .el-button { border-radius: var(--ag-radius-pill); height: 34px; }
+
+@media (max-width: 1024px) { .writer-box { display: flex; } }
+@media (max-width: 767px) {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 12px 16px 10px;
+  }
+  .header-btn { grid-area: 1 / 1; height: auto; min-height: 42px; }
+  .heading { width: 100%; }
+  .breadcrumb-item { font-size: 28px; line-height: 1.2; }
+  .drawer-trigger, .writer-box, .writer-box.sidebar-collapsed { display: none; }
+  .mailbox-trigger {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    max-width: 100%;
+    min-height: 44px;
+    margin-block: -5px -5px;
+    gap: 6px;
+    color: var(--ag-accent-text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mailbox-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mailbox-trigger svg { flex: none; }
+  .toolbar { grid-area: 1 / 2; align-self: start; padding: 0; }
+  .toolbar .avatar .avatar-text { width: 38px; height: 38px; }
+  .toolbar .setting-icon { display: none; }
+  :deep(.email-search), :deep(.all-email-search) { grid-area: 2 / 1 / auto / -1; }
 }
 </style>

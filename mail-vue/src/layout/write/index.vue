@@ -1,76 +1,159 @@
 <template>
-  <div class="send" v-show="show">
-    <div class="write-box">
+  <div class="send" v-show="show" :style="viewportStyle">
+    <div class="write-box ag-glass" role="dialog" aria-modal="true" :aria-label="$t('compose')">
       <div class="title">
         <div class="title-left">
-          <span class="title-text">
-            <Icon icon="hugeicons:quill-write-01" width="28" height="28"/>
-          </span>
-          <span class="sender">{{ $t('sender') }}:</span>
-          <span class="sender-name">{{ form.name }}</span>
-          <span class="send-email"><{{ form.sendEmail }}></span>
+          <h2>{{ $t('compose') }}</h2>
+          <div class="sender-line">
+            <span class="sender">{{ $t('sender') }}:</span>
+            <span class="sender-name">{{ form.name }}</span>
+            <span class="send-email">{{ form.sendEmail }}</span>
+          </div>
         </div>
-        <div @click="close" style="cursor: pointer;">
-          <Icon icon="material-symbols-light:close-rounded" width="22" height="22"/>
-        </div>
+        <button ref="closeButton" class="ag-icon-button" type="button" :aria-label="$t('closeComposer')" :title="$t('closeComposer')" @click="close">
+          <Icon icon="lucide:x" width="21" height="21"/>
+        </button>
+        <div v-if="isPhone" ref="sendDock" class="send-dock"></div>
       </div>
       <div class="container">
-        <el-input-tag  @add-tag="addTagChange" tag-type="primary" @input="inputChange" size="default" v-model="form.receiveEmail" >
-          <template #prefix>
-            <div class="item-title" >{{ $t('recipient') }}</div>
-            <el-select
-                ref="mySelect"
-                class="write-select"
-                popper-class="write-select"
-                :show-arrow="false"
-                :no-match-text="' '"
-                :no-data-text="' '"
-                @visible-change="selectStatusChange"
-                @change="selectChange"
-            >
-              <el-option
-                  v-for="item in selectRecipientList"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                  style="color: #999896;"
-              />
-            </el-select>
-          </template>
-          <template #suffix>
-            <div style="display: flex;margin-right: 3px;">
-              <Icon icon="fa7-solid:user-plus" width="20" height="20" class="add-contact" @click.stop="openContacts" />
-            </div>
-          </template>
-        </el-input-tag>
-        <el-input v-model="form.subject" :placeholder="t('subject')" />
-        <tinyEditor :def-value="defValue" ref="editor" @change="change" @focus="focusChange" />
+        <div class="address-fields">
+          <el-input-tag :aria-label="$t('recipient')" @add-tag="addTagChange" tag-type="primary" @input="value => updateSuggest('receive', value)" size="large" v-model="form.receiveEmail" >
+            <template #prefix>
+              <div class="item-title" >{{ $t('recipient') }}</div>
+              <el-select
+                  ref="mySelect"
+                  class="write-select"
+                  popper-class="write-select"
+                  :show-arrow="false"
+                  :no-match-text="' '"
+                  :no-data-text="' '"
+                  @visible-change="status => suggestStatusChange('receive', status)"
+                  @change="value => suggestChange('receive', value)"
+              >
+                <el-option
+                    v-for="item in selectRecipientList"
+                    :key="item"
+                    :label="item"
+                    :value="item"
+                    style="color: #999896;"
+                />
+              </el-select>
+            </template>
+            <template #suffix>
+              <div class="address-actions">
+                <button type="button" class="address-toggle" v-if="form.manyType !== 'divide' && !showCc" @click.stop="openCc">CC</button>
+                <button type="button" class="address-toggle" v-if="form.manyType !== 'divide' && !showBcc" @click.stop="openBcc">BCC</button>
+                <button class="ag-icon-button add-contact" type="button" :aria-label="$t('recentContacts')" :title="$t('recentContacts')" @click.stop="openContacts('receive')">
+                  <Icon icon="lucide:user-plus" width="18" height="18"/>
+                </button>
+              </div>
+            </template>
+          </el-input-tag>
+          <el-input-tag v-if="form.manyType !== 'divide' && showCc" ref="ccInputRef" :aria-label="$t('cc')" tag-type="primary" size="large" v-model="form.ccEmail" @input="value => updateSuggest('cc', value)" @add-tag="addCcTag">
+            <template #prefix>
+              <div class="item-title">{{ $t('cc') }}</div>
+              <el-select
+                  ref="ccSelectRef"
+                  class="write-select"
+                  popper-class="write-select"
+                  :show-arrow="false"
+                  :no-match-text="' '"
+                  :no-data-text="' '"
+                  @visible-change="status => suggestStatusChange('cc', status)"
+                  @change="value => suggestChange('cc', value)"
+              >
+                <el-option
+                    v-for="item in ccSuggestList"
+                    :key="item"
+                    :label="item"
+                    :value="item"
+                    style="color: #999896;"
+                />
+              </el-select>
+            </template>
+            <template #suffix>
+              <div class="address-actions">
+                <button class="ag-icon-button add-contact" type="button" :aria-label="$t('recentContacts')" :title="$t('recentContacts')" @click.stop="openContacts('cc')">
+                  <Icon icon="lucide:user-plus" width="18" height="18"/>
+                </button>
+              </div>
+            </template>
+          </el-input-tag>
+          <el-input-tag v-if="form.manyType !== 'divide' && showBcc" ref="bccInputRef" :aria-label="$t('bcc')" tag-type="primary" size="large" v-model="form.bccEmail" @input="value => updateSuggest('bcc', value)" @add-tag="addBccTag">
+            <template #prefix>
+              <div class="item-title">{{ $t('bcc') }}</div>
+              <el-select
+                  ref="bccSelectRef"
+                  class="write-select"
+                  popper-class="write-select"
+                  :show-arrow="false"
+                  :no-match-text="' '"
+                  :no-data-text="' '"
+                  @visible-change="status => suggestStatusChange('bcc', status)"
+                  @change="value => suggestChange('bcc', value)"
+              >
+                <el-option
+                    v-for="item in bccSuggestList"
+                    :key="item"
+                    :label="item"
+                    :value="item"
+                    style="color: #999896;"
+                />
+              </el-select>
+            </template>
+            <template #suffix>
+              <div class="address-actions">
+                <button class="ag-icon-button add-contact" type="button" :aria-label="$t('recentContacts')" :title="$t('recentContacts')" @click.stop="openContacts('bcc')">
+                  <Icon icon="lucide:user-plus" width="18" height="18"/>
+                </button>
+              </div>
+            </template>
+          </el-input-tag>
+        </div>
+        <el-input v-model="form.subject" :aria-label="t('subject')" :placeholder="t('subject')" size="large" @focus="hideEmptyCcBcc"/>
+        <tinyEditor :def-value="defValue" :auto-focus="!isPhone" :compact-toolbar="isPhone"
+                    ref="editor" @change="change" @focus="focusChange" />
         <div class="button-item">
-          <div class="att-add" @click="chooseFile">
-            <Icon icon="iconamoon:attachment-fill" width="24" height="24"/>
+          <div class="compose-tools">
+            <button class="ag-icon-button" type="button" :aria-label="$t('attachFile')" :title="$t('attachFile')" @click="chooseFile">
+              <Icon icon="lucide:paperclip" width="20" height="20"/>
+            </button>
+            <button class="ag-icon-button" type="button" :aria-label="$t('clearComposer')" :title="$t('clearComposer')" @click="clearContent">
+              <Icon icon="lucide:eraser" width="20" height="20"/>
+            </button>
           </div>
-          <div class="att-clear" @click="clearContent">
-            <Icon icon="icon-park-outline:clear-format" width="24" height="24 "/>
-          </div>
-          <div class="att-list">
+          <div v-if="form.attachments.length" class="att-list">
             <div class="att-item" v-for="(item,index) in form.attachments" :key="index">
               <Icon v-bind="getIconByName(item.filename)"/>
               <span class="att-filename">{{ item.filename }}</span>
               <span class="att-size">{{ formatBytes(item.size) }}</span>
-              <Icon style="cursor: pointer;" icon="material-symbols-light:close-rounded" @click="delAtt(index)"
-                    width="22" height="22"/>
+              <button class="ag-icon-button" type="button" :aria-label="$t('removeAttachment')" :title="$t('removeAttachment')" @click="delAtt(index)">
+                <Icon icon="lucide:x" width="17" height="17"/>
+              </button>
             </div>
           </div>
-          <div>
-            <el-button type="primary" @click="sendEmail" v-if="form.sendType === 'reply'">{{ $t('reply') }}</el-button>
-            <el-button type="primary" @click="sendEmail" v-else-if="form.sendType === 'forward'">{{ $t('forward') }}</el-button>
-            <el-button type="primary" @click="sendEmail" v-else>{{ $t('send') }}</el-button>
-          </div>
+          <Teleport :to="sendDock || 'body'" :disabled="!isPhone || !sendDock">
+            <div class="send-action">
+              <el-dropdown split-button type="primary" trigger="click" @click="sendEmail" @command="selectSendMode">
+                {{ isPhone && form.manyType !== 'divide' ? $t('send') : sendButtonLabel }}
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="together">
+                      {{ togetherSendLabel }}
+                    </el-dropdown-item>
+                    <el-dropdown-item command="divide">
+                      {{ separateSendLabel }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </Teleport>
         </div>
       </div>
     </div>
     <el-dialog top="10vh" v-model="showContacts" @closed="clearSelectContact" :title="t('recentContacts')">
-      <el-table ref="contactsTabRef" row-key="email" :data="contacts" style="height: 445px">
+      <el-table class="contacts-table" ref="contactsTabRef" row-key="email" :data="contacts" style="height: 445px" @row-click="toggleContactRow">
         <el-table-column type="selection" width="32" />
         <el-table-column property="email" :label="t('emailAccount')" >
           <template #default="props">
@@ -94,7 +177,7 @@
 </template>
 <script setup>
 import tinyEditor from '@/components/tiny-editor/index.vue'
-import {h, nextTick, onMounted, onUnmounted, reactive, ref, toRaw, computed} from "vue";
+import {h, nextTick, onMounted, onUnmounted, reactive, ref, toRaw, computed, watch} from "vue";
 import {Icon} from "@iconify/vue";
 import {useUserStore} from "@/store/user.js";
 import {emailSend} from "@/request/email.js";
@@ -131,14 +214,52 @@ const accountStore = useAccountStore()
 const editor = ref({})
 const userStore = useUserStore();
 const show = ref(false);
+const emit = defineEmits(['visibility-change'])
+const closeButton = ref()
+const sendDock = ref(null)
+const phone = window.matchMedia('(max-width: 767px)')
+const isPhone = ref(phone.matches)
+const viewportStyle = ref(null)
+const visualViewport = window.visualViewport
+let previousFocus
+let confirmingClose = false
+
+function updateViewport() {
+  isPhone.value = phone.matches
+  if (!show.value || !isPhone.value || !visualViewport || visualViewport.scale !== 1) {
+    viewportStyle.value = null
+    return
+  }
+  viewportStyle.value = {
+    '--composer-height': `${visualViewport.height}px`,
+    '--composer-top': `${visualViewport.offsetTop}px`,
+    '--composer-safe-bottom': visualViewport.height < window.innerHeight - 100 ? '0px' : 'env(safe-area-inset-bottom)',
+  }
+}
+
+watch(show, async (visible) => {
+  if (visible) previousFocus = document.activeElement
+  updateViewport()
+  emit('visibility-change', visible)
+  await nextTick()
+  if (visible) closeButton.value?.focus()
+  else previousFocus?.focus()
+})
 const percent = ref(0)
 let percentMessage = null
 let sending = false
 const defValue = ref('')
 const contactsTabRef = ref({})
 const showContacts = ref(false)
+const contactTarget = ref('receive')
+const showCc = ref(false)
+const showBcc = ref(false)
+const ccInputRef = ref()
+const bccInputRef = ref()
 const mySelect = ref()
-let selectStatus = false
+const ccSelectRef = ref()
+const bccSelectRef = ref()
+const suggestOpen = { receive: false, cc: false, bcc: false }
 const backReply = reactive({
   receiveEmail: [],
   subject: '',
@@ -148,11 +269,14 @@ const backReply = reactive({
 const form = reactive({
   sendEmail: '',
   receiveEmail: [],
+  ccEmail: [],
+  bccEmail: [],
   accountId: -1,
   name: '',
   subject: '',
   content: '',
   sendType: '',
+  manyType: 'together',
   text: '',
   emailId: 0,
   attachments: [],
@@ -160,13 +284,53 @@ const form = reactive({
 })
 
 const selectRecipientList = ref([])
+const ccSuggestList = ref([])
+const bccSuggestList = ref([])
+const suggestListMap = { receive: selectRecipientList, cc: ccSuggestList, bcc: bccSuggestList }
+const suggestSelectMap = { receive: mySelect, cc: ccSelectRef, bcc: bccSelectRef }
+const suggestFieldMap = { receive: 'receiveEmail', cc: 'ccEmail', bcc: 'bccEmail' }
 
 const contacts = computed(() => writerStore.sendRecipientRecord.map(item => ({email: item})))
+const togetherSendLabel = computed(() => {
+  if (form.sendType === 'reply') return t('reply')
+  if (form.sendType === 'forward') return t('forward')
+  return t('send')
+})
+const separateSendLabel = computed(() => {
+  if (form.sendType === 'reply') return t('separateReply')
+  if (form.sendType === 'forward') return t('separateForward')
+  return t('separateSend')
+})
+const sendButtonLabel = computed(() => {
+  if (form.manyType === 'divide') return separateSendLabel.value
+  return togetherSendLabel.value
+})
 
-function openContacts() {
+function clearCcBcc() {
+  form.ccEmail = []
+  form.bccEmail = []
+  showCc.value = false
+  showBcc.value = false
+}
+
+function selectSendMode(mode) {
+  form.manyType = mode
+  if (mode === 'divide') {
+    clearCcBcc()
+  }
+}
+
+function targetAddressKey() {
+  if (contactTarget.value === 'cc') return 'ccEmail'
+  if (contactTarget.value === 'bcc') return 'bccEmail'
+  return 'receiveEmail'
+}
+
+function openContacts(target = 'receive') {
+  contactTarget.value = target
   showContacts.value = true
   nextTick(() => {
-    form.receiveEmail.forEach(item => {
+    form[targetAddressKey()].forEach(item => {
       if (writerStore.sendRecipientRecord.includes(item)) {
         contactsTabRef.value.toggleRowSelection({email: item});
       }
@@ -181,7 +345,8 @@ function deleteContact() {
     type: 'warning'
   }).then(() => {
     const contactList = contactsTabRef.value.getSelectionRows().map(item => item.email);
-    form.receiveEmail = form.receiveEmail.filter(item => !contactList.includes(item));
+    const key = targetAddressKey()
+    form[key] = form[key].filter(item => !contactList.includes(item));
     writerStore.sendRecipientRecord = writerStore.sendRecipientRecord.filter(item => !contactList.includes(item));
   })
 }
@@ -189,13 +354,14 @@ function deleteContact() {
 function chooseContact() {
 
   const contactList = contactsTabRef.value.getSelectionRows().map(item => item.email);
+  const key = targetAddressKey()
   contactList.forEach(item => {
-    if (!form.receiveEmail.includes(item)) {
-      form.receiveEmail.push(item);
+    if (!form[key].includes(item)) {
+      form[key].push(item);
     }
   })
 
-  form.receiveEmail = form.receiveEmail.filter(item => {
+  form[key] = form[key].filter(item => {
     return contactList.includes(item) || !writerStore.sendRecipientRecord.includes(item);
   });
 
@@ -206,51 +372,93 @@ function clearSelectContact() {
   contactsTabRef.value.clearSelection();
 }
 
-function selectChange(value) {
-  form.receiveEmail.push(value)
+function toggleContactRow(row, column) {
+  if (column?.type === 'selection') return
+  contactsTabRef.value.toggleRowSelection(row)
 }
 
-function selectStatusChange(status) {
-  selectStatus = status
+function toggleSuggest(target) {
+  suggestSelectMap[target].value?.toggleMenu()
 }
 
-const openSelect = () => {
-  mySelect.value.toggleMenu()
+function suggestStatusChange(target, status) {
+  suggestOpen[target] = status
 }
 
-function inputChange(value) {
+function suggestChange(target, value) {
+  form[suggestFieldMap[target]].push(value)
+}
 
-  selectRecipientList.value = writerStore.sendRecipientRecord.filter(item => value && !form.receiveEmail.includes(item) && item.startsWith(value)).slice(0, 10);
+function updateSuggest(target, value) {
+  const field = suggestFieldMap[target]
+  const list = writerStore.sendRecipientRecord.filter(item => value && !form[field].includes(item) && item.startsWith(value)).slice(0, 10)
+  suggestListMap[target].value = list
 
-  if (!selectStatus && selectRecipientList.value.length > 0) {
-    openSelect()
+  if (!suggestOpen[target] && list.length > 0) {
+    toggleSuggest(target)
   }
 
-  if (selectStatus && selectRecipientList.value.length === 0) {
-    openSelect()
+  if (suggestOpen[target] && list.length === 0) {
+    toggleSuggest(target)
   }
-
 }
 
-function addTagChange(val) {
+function closeOpenSuggest() {
+  for (const target of ['receive', 'cc', 'bcc']) {
+    if (suggestOpen[target]) toggleSuggest(target)
+  }
+}
 
+function addAddressTag(list, val) {
   const emails = Array.from(new Set(
       val.split(/[,，]/).map(item => item.trim()).filter(item => item)
   ));
 
-  form.receiveEmail.splice(form.receiveEmail.length - 1, 1)
+  list.splice(list.length - 1, 1)
 
   let has = false
   emails.forEach(email => {
-    if (isEmail(email) && !form.receiveEmail.includes(email)) {
-      form.receiveEmail.push(email)
+    if (isEmail(email) && !list.includes(email)) {
+      list.push(email)
       has = true
     }
   })
-  if (selectStatus && has) openSelect()
+  return has
+}
+
+function addTagChange(val) {
+  if (addAddressTag(form.receiveEmail, val) && suggestOpen.receive) toggleSuggest('receive')
+}
+
+function addCcTag(val) {
+  if (addAddressTag(form.ccEmail, val) && suggestOpen.cc) toggleSuggest('cc')
+}
+
+function addBccTag(val) {
+  if (addAddressTag(form.bccEmail, val) && suggestOpen.bcc) toggleSuggest('bcc')
+}
+
+function openCc() {
+  showCc.value = true
+  nextTick(() => ccInputRef.value?.focus?.())
+}
+
+function openBcc() {
+  showBcc.value = true
+  nextTick(() => bccInputRef.value?.focus?.())
+}
+
+function hideEmptyCcBcc() {
+  if (showCc.value && form.ccEmail.length === 0) {
+    showCc.value = false
+  }
+  if (showBcc.value && form.bccEmail.length === 0) {
+    showBcc.value = false
+  }
 }
 
 function clearContent() {
+  hideEmptyCcBcc()
   ElMessageBox.confirm(t('clearContentConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
@@ -266,6 +474,7 @@ function delAtt(index) {
 }
 
 function chooseFile() {
+  hideEmptyCcBcc()
   const doc = document.createElement("input")
   doc.setAttribute("type", "file")
   doc.multiple = true;
@@ -289,6 +498,7 @@ function chooseFile() {
 }
 
 async function sendEmail() {
+  hideEmptyCcBcc()
 
   if (form.receiveEmail.length === 0) {
     ElMessage({
@@ -308,22 +518,11 @@ async function sendEmail() {
     return
   }
 
-  if (!form.content) {
-    form.content = editor.value.getContent();
-  }
+  form.content = editor.value.getContent();
 
   if (!form.content) {
     ElMessage({
       message: t('emptyContentMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  if (form.manyType === 'divide' && form.attachments.length > 0) {
-    ElMessage({
-      message: t('noSeparateSendMsg'),
       type: 'error',
       plain: true,
     })
@@ -353,11 +552,27 @@ async function sendEmail() {
 
   emailSend(form, (e) => {
     percent.value = Math.round((e.loaded * 98) / e.total)
-  }).then(emailList => {
+  }).then(result => {
+    const emailList = Array.isArray(result) ? result : result.emails
     const email = emailList[0]
     emailList.forEach(item => {
       emailStore.sendScroll?.addItem(item)
     })
+
+    userStore.refreshUserInfo();
+    addRecipientRecord();
+
+    if (result.failedRecipients?.length) {
+      form.receiveEmail = result.failedRecipients
+      show.value = true
+      ElNotification({
+        title: t('partialSendMsg', {count: emailList.length, failed: result.failedRecipients.length}),
+        type: 'warning',
+        message: result.error,
+        position: 'bottom-right'
+      })
+      return
+    }
 
     ElNotification({
       title: t('sendSuccessMsg'),
@@ -365,10 +580,6 @@ async function sendEmail() {
       message: h('span', {style: 'color: teal'}, email.subject),
       position: 'bottom-right'
     })
-
-    userStore.refreshUserInfo();
-
-    addRecipientRecord();
 
     if (form.draftId) {
       form.subject = ''
@@ -400,19 +611,32 @@ async function sendEmail() {
 }
 
 function addRecipientRecord() {
+  const seen = new Set()
+  const addresses = []
+  for (const email of [...form.receiveEmail, ...form.ccEmail, ...form.bccEmail]) {
+    const key = String(email).trim().toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    addresses.push(email)
+  }
+
   writerStore.sendRecipientRecord = writerStore.sendRecipientRecord.filter(
-      email => !form.receiveEmail.includes(email)
+      email => !seen.has(String(email).trim().toLowerCase())
   );
 
-  writerStore.sendRecipientRecord.unshift(...form.receiveEmail);
+  writerStore.sendRecipientRecord.unshift(...addresses);
   writerStore.sendRecipientRecord = writerStore.sendRecipientRecord.slice(0, 500);
 }
 
 function resetForm() {
   form.receiveEmail = []
+  form.ccEmail = []
+  form.bccEmail = []
+  showCc.value = false
+  showBcc.value = false
   form.subject = ''
   form.content = ''
-  form.manyType = null
+  form.manyType = 'together'
   form.attachments = []
   form.sendType = ''
   form.emailId = 0
@@ -430,7 +654,8 @@ function change(content, text) {
 }
 
 function focusChange() {
-  if (selectStatus) openSelect()
+  closeOpenSuggest()
+  hideEmptyCcBcc()
 }
 
 function openForward(email) {
@@ -517,34 +742,45 @@ function open() {
     form.name = accountStore.currentAccount.name;
   }
   show.value = true;
-  editor.value.focus()
 }
 
 function openDraft(draft) {
-  Object.assign(form, {...draft})
+  Object.assign(form, {...draft, manyType: draft.manyType || 'together'})
+  form.ccEmail = draft.ccEmail || []
+  form.bccEmail = draft.bccEmail || []
+  if (form.manyType === 'divide') {
+    clearCcBcc()
+  }
+  showCc.value = form.ccEmail.length > 0
+  showBcc.value = form.bccEmail.length > 0
   defValue.value = ''
   setTimeout(() => defValue.value = form.content)
   show.value = true;
-  editor.value.focus()
 }
 
 const handleKeyDown = (event) => {
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' && show.value && !showContacts.value && !confirmingClose) {
     close()
   }
 };
 
 onMounted(() => {
+  phone.addEventListener('change', updateViewport)
+  visualViewport?.addEventListener('resize', updateViewport)
+  visualViewport?.addEventListener('scroll', updateViewport)
   window.addEventListener('keydown', handleKeyDown);
 });
 
 onUnmounted(() => {
+  phone.removeEventListener('change', updateViewport)
+  visualViewport?.removeEventListener('resize', updateViewport)
+  visualViewport?.removeEventListener('scroll', updateViewport)
   window.removeEventListener('keydown', handleKeyDown);
 });
 
 function close() {
-
-  if (selectStatus) openSelect();
+  if (confirmingClose) return
+  closeOpenSuggest();
 
   if (!form.content) {
     form.content = editor.value.getContent();
@@ -557,7 +793,7 @@ function close() {
     return;
   }
 
-  if (!(form.content || form.subject || form.receiveEmail.length > 0)) {
+  if (!(form.content || form.subject || form.receiveEmail.length > 0 || form.ccEmail.length > 0 || form.bccEmail.length > 0)) {
     show.value = false
     resetForm()
     return;
@@ -577,6 +813,7 @@ function close() {
     }
   }
 
+  confirmingClose = true
   ElMessageBox.confirm(t('saveDraftConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
@@ -599,7 +836,7 @@ function close() {
       show.value = false
       resetForm()
     }
-  })
+  }).finally(() => { confirmingClose = false })
 
 }
 
@@ -619,114 +856,155 @@ function close() {
 <style scoped lang="scss">
 .send {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--el-mask-color);
 
   .write-box {
-    background: var(--el-bg-color);
-    width: min(1367px, calc(100% - 80px));
-    box-shadow: var(--el-box-shadow-light);
+    width: min(900px, calc(100% - 64px));
+    height: min(740px, calc(100dvh - 56px));
+    box-shadow: var(--ag-shadow-floating);
     border: 1px solid var(--el-border-color-light);
     transition: var(--el-transition-duration);
-    padding: 15px;
-    border-radius: 8px;
+    padding: 18px;
+    border-radius: var(--ag-radius-dialog);
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
     @media (max-width: 1024px) {
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       border-radius: 0;
       border: 0;
-      padding-top: 10px;
-    }
-
-    @media (min-width: 1025px) {
-      height: min(800px, calc(100vh - 60px));
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
 
     .title {
       display: flex;
       justify-content: space-between;
-      margin-bottom: 10px;
-
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 10px;
       .title-left {
-        align-items: center;
-        display: grid;
-        grid-template-columns: auto auto auto 1fr;
+        min-width: 0;
       }
 
-      .title-text {
-      }
-
-      .sender {
-        margin-left: 8px;
-      }
-
-      .sender-name {
-        margin-left: 8px;
-        font-weight: bold;
-      }
-
-      .send-email {
-        color: #999896;
-        margin-left: 5px;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        overflow: hidden;
-      }
-
-
-      div {
+      h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
+      .sender-line {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 6px;
+        color: var(--ag-text-muted);
+        font-size: 13px;
+        overflow-wrap: anywhere;
       }
+      .sender-name { font-weight: 600; }
     }
 
     .container {
       height: 100%;
       display: grid;
-      grid-template-rows: auto auto 1fr auto;
-      gap: 15px;
+      grid-template-rows: auto auto minmax(110px, 1fr) auto;
+      gap: 8px;
+      overflow: auto;
+
+      .address-fields {
+        display: grid;
+      }
+
+      :deep(.el-input-tag) {
+        padding-right: 0;
+        padding-left: 0;
+      }
+
+      :deep(.el-input-tag__suffix) {
+        padding-right: 5px;
+      }
+      :deep(.el-input-tag__prefix) {
+        padding-left: 5px;
+      }
+
+      :deep(.el-input__wrapper) {
+        padding-left: 5px;
+        padding-right: 5px;
+      }
+
+      :deep(.el-input-tag),
+      :deep(.el-input__wrapper),
+      :deep(.el-input-tag.is-focused),
+      :deep(.el-input-tag.is-hovering),
+      :deep(.el-input-tag:hover),
+      :deep(.el-input__wrapper.is-focus),
+      :deep(.el-input__wrapper:hover) {
+        box-shadow: none;
+        border-radius: 0;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+      }
+      :deep(.editor-box) {
+        overflow: hidden;
+        border: 1px solid var(--ag-border);
+        border-radius: var(--ag-radius-input);
+        background: var(--ag-surface);
+      }
+
+      .address-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-right: 3px;
+      }
+
+      .address-toggle {
+        border: none;
+        background: transparent;
+        min-height: 36px;
+        padding: 0 3px;
+        color: var(--regular-text-color);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+
+        &:hover,
+        &:focus {
+          color: var(--regular-text-color);
+        }
+      }
 
       .item-title {
       }
 
       .button-item {
         display: grid;
-        grid-template-columns: auto auto 1fr auto;
-
-        .att-add {
-          cursor: pointer;
-        }
-
-        .att-clear {
-          cursor: pointer;
-          margin-left: 10px;
-        }
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        .compose-tools { display: flex; grid-column: 1; gap: 3px; }
+        .send-action { grid-column: 3; grid-row: 1; }
 
         .att-list {
           display: grid;
+          grid-column: 2;
+          grid-row: 1;
           gap: 5px;
-          grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-          padding-left: 10px;
-          padding-right: 10px;
+          grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
           max-height: 110px;
           overflow-y: auto;
-          @media (max-width: 450px) {
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+          @media (max-width: 600px) {
+            grid-column: 1 / -1;
+            grid-row: 2;
           }
 
           .att-item {
             display: grid;
-            grid-template-columns: auto 1fr auto auto;
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            align-items: center;
             gap: 5px;
-            height: 32px;
+            min-height: 38px;
             font-size: 14px;
             padding: 4px 5px;
             background: var(--light-ill);
@@ -742,6 +1020,59 @@ function close() {
     }
   }
 
+}
+
+@media (max-width: 767px) {
+  .send {
+    inset: var(--composer-top, 0) 0 auto;
+    height: var(--composer-height, 100dvh);
+    .write-box {
+      height: 100%;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        var(--composer-safe-bottom, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+      background: var(--ag-surface);
+      transition: none;
+
+      .title {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 2px 6px;
+        padding: 5px 12px 8px;
+        background: var(--ag-bg);
+        border-bottom: 1px solid var(--ag-border);
+        .title-left { display: contents; }
+        > .ag-icon-button { grid-area: 1 / 1; width: 44px; height: 44px; }
+        h2 { grid-area: 1 / 2; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+        .send-dock { grid-area: 1 / 3; }
+        .sender-line { grid-area: 2 / 1 / auto / -1; min-height: 23px; padding-inline: 6px; }
+        :deep(.el-button-group .el-button) { min-height: 44px; }
+        :deep(.el-dropdown__caret-button) { min-width: 44px; }
+      }
+
+      .container {
+        grid-template-rows: auto auto minmax(140px, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        overscroll-behavior: contain;
+        :deep(.el-input-tag), :deep(.el-input__wrapper) { min-height: 48px; padding-inline: 14px; }
+        :deep(.el-input-tag__input), :deep(.el-input__inner) { font-size: 16px; }
+        :deep(.el-input-tag__prefix), :deep(.el-input-tag__suffix) { padding: 0; }
+        :deep(.editor-box) { border: 0; border-radius: 0; }
+        .address-actions { gap: 0; }
+        .address-toggle, .add-contact { min-width: 44px; min-height: 44px; }
+        .button-item {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+          border-top: 1px solid var(--ag-border);
+          padding: 2px 12px;
+          .compose-tools .ag-icon-button { width: 44px; height: 44px; }
+          .att-list { grid-area: 2 / 1; }
+        }
+      }
+    }
+  }
 }
 
 .email-row {
@@ -765,6 +1096,10 @@ function close() {
   margin-top: 10px;
 }
 
+.contacts-table :deep(.el-table__row) {
+  cursor: pointer;
+}
+
 .add-contact {
   color: var(--regular-text-color)
 }
@@ -776,10 +1111,6 @@ function close() {
   z-index: 0;
   opacity: 0;
   pointer-events: none;
-}
-
-:deep(.el-input-tag__suffix) {
-  padding-right: 4px;
 }
 
 .icon {

@@ -1,63 +1,84 @@
 <template>
+  <div class="settings-page">
+    <el-scrollbar height="100%">
   <div class="box">
     <div class="container">
-      <div class="title">{{$t('profile')}}</div>
-      <div class="item">
+      <h2 class="title">{{$t('profile')}}</h2>
+      <div class="item setting-row">
         <div>{{$t('username')}}</div>
         <div>
           <span v-if="setNameShow" class="edit-name-input">
-            <el-input v-model="accountName"  ></el-input>
-            <span class="edit-name" @click="setName">
+            <el-input v-model="accountName" :aria-label="$t('username')" @keyup.enter="setName"></el-input>
+            <button type="button" class="edit-name" @click="setName">
              {{$t('save')}}
-            </span>
+            </button>
           </span>
           <span v-else class="user-name">
             <span >{{ userStore.user.name }}</span>
-            <span class="edit-name" @click="showSetName">
+            <button type="button" class="edit-name" @click="showSetName">
              {{$t('change')}}
-            </span>
+            </button>
           </span>
         </div>
       </div>
-      <div class="item">
+      <div class="item setting-row">
         <div>{{$t('emailAccount')}}</div>
         <div>{{ userStore.user.email }}</div>
       </div>
-      <div class="item">
+      <div class="item setting-row">
         <div>{{$t('password')}}</div>
         <div>
-          <el-button type="primary" @click="pwdShow = true">{{$t('changePwdBtn')}}</el-button>
+          <el-button @click="pwdShow = true">{{$t('changePwdBtn')}}</el-button>
         </div>
       </div>
     </div>
     <div class="language">
-      <div class="title">{{$t('language')}}</div>
-      <el-select
-          :model-value="langSelect"
-          class="language-select"
-          placeholder="Select"
-          @change="changeLang"
-      >
-        <el-option label="中文" value="zh" @pointerdown.prevent.stop="changeLang('zh')"/>
-        <el-option label="English" value="en" @pointerdown.prevent.stop="changeLang('en')"/>
-      </el-select>
+      <h2 class="title">{{$t('language')}}</h2>
+      <div class="language-row setting-row">
+        <div>{{$t('preferredLanguage')}}</div>
+        <el-select
+            :model-value="langSelect"
+            class="language-select"
+            :aria-label="$t('preferredLanguage')"
+            placeholder="Select"
+            @change="changeLang"
+        >
+          <el-option label="中文" value="zh" @pointerdown.prevent.stop="changeLang('zh')"/>
+          <el-option label="English" value="en" @pointerdown.prevent.stop="changeLang('en')"/>
+        </el-select>
+      </div>
+    </div>
+    <div class="preference-item">
+      <h2 class="title" id="theme-label">{{$t('themeStyle')}}</h2>
+      <ThemeSelector/>
+    </div>
+    <div class="preference-item">
+      <h2 class="title">{{$t('noticeTitle')}}</h2>
+      <div class="language-row setting-row">
+        <div>{{$t('noticeInfo')}}</div>
+        <div>
+          <el-button @click="uiStore.showNotice()">{{$t('viewNotice')}}</el-button>
+        </div>
+      </div>
     </div>
     <div class="del-email" v-perm="'my:delete'">
-      <div class="title">{{$t('deleteUser')}}</div>
+      <h2 class="title">{{$t('deleteUser')}}</h2>
       <div style="color: var(--regular-text-color);">
         {{$t('delAccountMsg')}}
       </div>
       <div>
-        <el-button type="primary" @click="deleteConfirm">{{$t('deleteUserBtn')}}</el-button>
+        <el-button type="danger" plain @click="deleteConfirm">{{$t('deleteUserBtn')}}</el-button>
       </div>
     </div>
     <el-dialog v-model="pwdShow" :title="$t('changePassword')" width="340">
       <div class="update-pwd">
-        <el-input type="password" :placeholder="$t('newPassword')" v-model="form.password" autocomplete="off"/>
-        <el-input type="password" :placeholder="$t('confirmPassword')" v-model="form.newPwd" autocomplete="off"/>
+        <el-input type="password" :placeholder="$t('newPassword')" v-model="form.password" autocomplete="off" @keyup.enter="submitPwd"/>
+        <el-input type="password" :placeholder="$t('confirmPassword')" v-model="form.newPwd" autocomplete="off" @keyup.enter="submitPwd"/>
         <el-button type="primary" :loading="setPwdLoading" @click="submitPwd">{{$t('save')}}</el-button>
       </div>
     </el-dialog>
+  </div>
+    </el-scrollbar>
   </div>
 </template>
 <script setup>
@@ -69,10 +90,13 @@ import {accountSetName} from "@/request/account.js";
 import {useAccountStore} from "@/store/account.js";
 import {useI18n} from "vue-i18n";
 import {useSettingStore} from "@/store/setting.js";
+import {useUiStore} from "@/store/ui.js";
+import ThemeSelector from "@/components/theme-selector/index.vue";
 
 const { t } = useI18n()
 const accountStore = useAccountStore()
 const settingStore = useSettingStore()
+const uiStore = useUiStore()
 const userStore = useUserStore();
 const setPwdLoading = ref(false)
 const setNameShow = ref(false)
@@ -160,6 +184,8 @@ const deleteConfirm = () => {
 
 function submitPwd() {
 
+  if (setPwdLoading.value) return
+
   if (!form.password) {
     ElMessage({
       message: t('emptyPwdMsg'),
@@ -206,11 +232,20 @@ function submitPwd() {
 
 </script>
 <style scoped lang="scss">
+.settings-page {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .box {
-  padding: 40px 40px;
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 24px 28px 40px;
 
   @media (max-width: 767px) {
-    padding: 30px 30px;
+    padding: 16px 16px 28px;
   }
 
   .update-pwd {
@@ -220,25 +255,28 @@ function submitPwd() {
   }
 
   .title {
-    font-size: 18px;
-    font-weight: bold;
+    font-size: 16px;
+    font-weight: 650;
+    margin: 0;
   }
 
   .container {
     font-size: 14px;
     display: grid;
-    gap: 20px;
-    margin-bottom: 40px;
+    gap: 0;
+    margin-bottom: 24px;
+    .title { margin-bottom: 9px; }
 
     .item {
-      display: grid;
-      grid-template-columns: 50px 1fr;
-      gap: 140px;
-      position: relative;
-      .user-name {
+      .user-name,
+      .edit-name-input {
         display: grid;
-        grid-template-columns: auto 1fr;
+        grid-template-columns: minmax(0, max-content) max-content;
+        justify-content: start;
+        align-items: center;
+        gap: 4px;
         span:first-child {
+          min-width: 0;
           overflow: hidden;
           white-space: nowrap;
           text-overflow: ellipsis;
@@ -246,44 +284,62 @@ function submitPwd() {
       }
 
       .edit-name-input {
-        position: absolute;
-        bottom: -6px;
-        .el-input {
-          width: min(200px,calc(100vw - 222px));
-        }
+        .el-input { width: 150px; max-width: 100%; }
       }
 
       .edit-name {
-        color: #4dabff;
-        padding-left: 10px;
+        color: var(--ag-accent-text);
+        padding: 0 6px;
+        min-height: 36px;
+        white-space: nowrap;
         cursor: pointer;
       }
 
-      @media (max-width: 767px) {
-        gap: 70px;
-      }
-
-      div:first-child {
-        font-weight: bold;
-      }
-
-      div:last-child {
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
     }
   }
 
+  .preference-item,
   .language {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    margin-bottom: 40px;
+    gap: 9px;
+    margin-bottom: 24px;
+    align-items: flex-start;
 
-    .language-select {
-      width: 100px;
+  }
+
+  .setting-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+    font-size: 14px;
+    min-height: 48px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ag-border);
+
+    > div:first-child {
+      font-weight: 550;
+      min-width: 0;
+      text-align: left;
     }
+
+    > div:last-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+
+    @media (max-width: 767px) {
+      grid-template-columns: minmax(96px, 37%) minmax(0, 1fr);
+      column-gap: 8px;
+    }
+  }
+
+  .language-select {
+    width: 110px;
+    max-width: 100%;
   }
 
   .del-email {

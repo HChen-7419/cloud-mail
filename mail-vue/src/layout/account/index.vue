@@ -1,27 +1,33 @@
 <template>
-  <div class="account-box">
+  <div class="account-box" :class="{'account-sheet': sheet}">
     <div class="head-opt">
-      <Icon v-perm="'account:add'" class="icon add" icon="ion:add-outline" width="23" height="23" @click="add"/>
-      <Icon class="icon refresh" icon="ion:reload" width="18" height="18" @click="refresh"/>
+      <h2 v-if="!sheet">{{ $t('account') }}</h2>
+      <button v-perm="'account:add'" class="ag-icon-button" type="button" :title="$t('addAccount')" :aria-label="$t('addAccount')" @click="add">
+        <Icon icon="lucide:plus" width="19" height="19"/>
+      </button>
+      <button class="ag-icon-button" type="button" :title="$t('refreshAccounts')" :aria-label="$t('refreshAccounts')" @click="refresh">
+        <Icon icon="lucide:refresh-cw" width="17" height="17"/>
+      </button>
     </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
-        <el-card class="item" :class="itemBg(item.accountId)" v-for="(item, index) in accounts" :key="item.accountId"
-                 @click="changeAccount(item)">
-          <div class="account">
-            {{ item.email }}
-          </div>
+        <el-card class="item" shadow="never" :class="itemBg(item.accountId)" v-for="(item, index) in accounts" :key="item.accountId">
+          <button class="account" type="button" :title="item.email" :aria-pressed="accountStore.currentAccountId === item.accountId" @click="changeAccount(item)">
+            <Icon icon="lucide:mail" width="16" height="16"/>
+            <span>{{ item.email }}</span>
+          </button>
           <div class="opt">
-            <div class="send-email" @click.stop>
-              <Icon @click="setAllReceive(item)" v-if="!item.allReceive" icon="eva:email-fill" width="22" height="22" color="#fccb1a"/>
-              <Icon @click="setAllReceive(item)" v-else icon="flat-color-icons:folder" width="22" height="22" color="#23c4f1" />
-            </div>
-            <div class="settings" @click.stop>
-              <Icon icon="fluent-color:clipboard-24" width="22" height="22" @click.stop="copyAccount(item.email)"/>
-              <Icon icon="fluent:settings-24-filled" width="21" height="21" color="#909399"
-                    v-if="showNullSetting(item)"/>
-              <el-dropdown v-else>
-                <Icon icon="fluent:settings-24-filled" width="21" height="21" color="#909399"/>
+            <button class="ag-icon-button" type="button" :title="$t('receiveAllMail')" :aria-label="$t('receiveAllMail')" :aria-pressed="Boolean(item.allReceive)" @click="setAllReceive(item)">
+              <Icon :icon="item.allReceive ? 'lucide:folders' : 'lucide:folder'" width="17" height="17"/>
+            </button>
+            <div class="settings">
+              <button class="ag-icon-button" type="button" :title="$t('copy')" :aria-label="$t('copy')" @click="copyAccount(item.email)">
+                <Icon icon="lucide:copy" width="17" height="17"/>
+              </button>
+              <el-dropdown v-if="!showNullSetting(item)" trigger="click">
+                <button class="ag-icon-button" type="button" :title="$t('settings')" :aria-label="$t('settings')">
+                  <Icon icon="lucide:ellipsis" width="20" height="20"/>
+                </button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="hasPerm('email:send')" @click="openSetName(item)">{{ $t('rename') }}</el-dropdown-item>
@@ -75,48 +81,44 @@
       </div>
 
     </el-scrollbar>
-    <el-dialog v-model="showAdd" :title="$t('addAccount')">
-      <div class="container">
-        <el-input v-model="addForm.email" ref="addRef" type="text" :placeholder="$t('emailAccount')" autocomplete="off">
-          <template #append>
-            <div @click.stop="openSelect">
-              <el-select
-                  ref="mySelect"
-                  v-model="addForm.suffix"
-                  :placeholder="$t('select')"
-                  class="select"
-              >
-                <el-option
-                    v-for="item in domainList"
-                    :key="item"
-                    :label="item"
-                    :value="item"
-                />
-              </el-select>
-              <div>
-                <span>{{ addForm.suffix }}</span>
-                <Icon class="setting-icon" icon="mingcute:down-small-fill" width="20" height="20"/>
-              </div>
-            </div>
-          </template>
-        </el-input>
-        <el-button class="btn" type="primary" @click="submit" :loading="addLoading"
-        >{{ $t('add') }}
-        </el-button>
-      </div>
+    <el-dialog v-model="showAdd" :title="$t('addAccount')" width="440px" align-center append-to-body
+               @opened="addRef?.focus()">
+      <form :id="addFormId" class="mailbox-fields" @submit.prevent="submit">
+        <div class="mailbox-field">
+          <label :for="`${addFormId}-prefix`">{{ $t('emailPrefix') }}</label>
+          <el-input :id="`${addFormId}-prefix`" v-model="addForm.email" ref="addRef" type="text"
+                    autocomplete="off" autocapitalize="none" :spellcheck="false" />
+        </div>
+        <div class="mailbox-field">
+          <label :for="`${addFormId}-domain`">{{ $t('domain') }}</label>
+          <el-select :id="`${addFormId}-domain`" v-model="addForm.suffix" :placeholder="$t('select')">
+            <el-option v-for="item in domainList" :key="item" :label="item" :value="item" />
+          </el-select>
+        </div>
+      </form>
       <div
+          ref="turnstileContainer"
+          :key="turnstileContainerKey"
           class="add-email-turnstile"
           :class="verifyShow ? 'turnstile-show' : 'turnstile-hide'"
           :data-sitekey="settingStore.settings.siteKey"
           data-callback="onTurnstileSuccess"
           data-error-callback="onTurnstileError"
       >
-        <span style="font-size: 12px;color: #F56C6C" v-if="botJsError">{{ $t('verifyModuleFailed') }}</span>
+        <span style="font-size: 12px;color: #F56C6C" v-if="botJsError">{{ $t('verifyModuleFailed', {action: $t('add')}) }}</span>
       </div>
+      <template #footer>
+        <div class="mailbox-dialog-actions">
+          <el-button @click="showAdd = false">{{ $t('cancel') }}</el-button>
+          <el-button type="primary" native-type="submit" :form="addFormId" :loading="addLoading">
+            {{ $t('add') }}
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
-    <el-dialog v-model="setNameShow" :title="$t('changeUserName')">
+    <el-dialog v-model="setNameShow" :title="$t('changeUserName')" width="400px" append-to-body>
       <div class="container">
-        <el-input v-model="accountName" type="text" :placeholder="$t('username')" autocomplete="off">
+        <el-input v-model="accountName" type="text" :placeholder="$t('username')" autocomplete="off" @keyup.enter="setName">
         </el-input>
         <el-button class="btn" type="primary" @click="setName" :loading="setNameLoading"
         >{{ $t('save') }}
@@ -127,7 +129,7 @@
 </template>
 <script setup>
 import {Icon} from "@iconify/vue";
-import {computed, nextTick, reactive, ref, watch} from "vue";
+import {computed, nextTick, reactive, ref, useId, watch} from "vue";
 import {
   accountList,
   accountAdd,
@@ -145,6 +147,10 @@ import {useUserStore} from "@/store/user.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {AccountAllReceiveEnum} from "@/enums/account-enum.js";
+import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+
+const props = defineProps({sheet: Boolean})
+const emit = defineEmits(['close'])
 
 const {t} = useI18n();
 const userStore = useUserStore();
@@ -162,13 +168,17 @@ const verifyShow = ref(false)
 const setNameShow = ref(false)
 const setNameLoading = ref(false)
 const accountName = ref(null)
-const addRef = ref({})
+const addRef = ref(null)
+const addFormId = useId()
 const scrollbarRef = ref({})
 let account = null
 let turnstileId = null
 const botJsError = ref(false)
 let verifyToken = ''
 let verifyErrorCount = 0
+let turnstileRecoveryAttempted = false
+const turnstileContainer = ref(null)
+const turnstileContainerKey = ref(0)
 let first = true
 const addForm = reactive({
   email: '',
@@ -178,8 +188,6 @@ let skeletonRows = 10
 const queryParams = {
   size: 30
 }
-
-const mySelect = ref()
 
 if (hasPerm('account:query')) {
   getAccountList()
@@ -196,8 +204,24 @@ watch(() => settingStore.domainList, (list) => {
 }, {immediate: true})
 
 
-const openSelect = () => {
-  mySelect.value.toggleMenu()
+async function recoverTurnstile() {
+  if (turnstileRecoveryAttempted) return
+  turnstileRecoveryAttempted = true
+  botJsError.value = false
+  verifyToken = ''
+  turnstileId = null
+  turnstileContainerKey.value++
+  try {
+    const api = await reloadTurnstileScript()
+    await nextTick()
+    if (!showAdd.value || !turnstileContainer.value) return
+    turnstileId = api.render(turnstileContainer.value)
+  } catch (error) {
+    botJsError.value = true
+    console.warn('Turnstile recovery failed', error)
+  } finally {
+    turnstileRecoveryAttempted = false
+  }
 }
 
 window.onTurnstileError = (e) => {
@@ -228,6 +252,8 @@ function getSkeletonRows() {
 }
 
 function setName() {
+
+  if (setNameLoading.value) return
 
   let name = accountName.value
 
@@ -278,13 +304,6 @@ function setAllReceive(account) {
     account.allReceive = account.allReceive === AccountAllReceiveEnum.DISABLED ? AccountAllReceiveEnum.ENABLED : AccountAllReceiveEnum.DISABLED;
     if (allReceiveAccount) allReceiveAccount.allReceive = AccountAllReceiveEnum.ENABLED;
   }).then(() => {
-    if (account.allReceive === AccountAllReceiveEnum.ENABLED) {
-      ElMessage({
-        message: t('setSuccess'),
-        type: 'success',
-        plain: true,
-      })
-    }
     changeAccount(account);
     emailStore.emailScroll?.refreshList();
     emailStore.sendScroll?.refreshList();
@@ -303,10 +322,12 @@ function itemBg(accountId) {
 
 
 function remove(account) {
-  ElMessageBox.confirm(t('delConfirm', {msg: account.email}), {
-    confirmButtonText: t('confirm'),
+  ElMessageBox.confirm(t('deleteMailboxPrompt', {email: account.email}), t('deleteMailbox'), {
+    confirmButtonText: t('delete'),
+    confirmButtonType: 'danger',
     cancelButtonText: t('cancel'),
-    type: 'warning'
+    customClass: 'account-delete-confirm',
+    autofocus: false,
   }).then(() => {
     accountDelete(account.accountId).then(() => {
       const index = accounts.findIndex(item => item.accountId === account.accountId);
@@ -320,7 +341,7 @@ function remove(account) {
         plain: true,
       })
     })
-  });
+  }, () => {});
 }
 
 function refresh() {
@@ -341,14 +362,12 @@ function refresh() {
 function changeAccount(account) {
   accountStore.currentAccountId = account.accountId
   accountStore.currentAccount = account
+  if (props.sheet) emit('close')
 }
 
 function add() {
   addForm.suffix = addForm.suffix || settingStore.domainList[0]
   showAdd.value = true
-  setTimeout(() => {
-    addRef.value.focus()
-  }, 100)
 }
 
 function setAsTop(account, index) {
@@ -410,7 +429,8 @@ function getAccountList() {
       noLoading.value = true
     }
     if (accounts.length === 0) {
-      accountStore.currentAccount = list[0]
+      const selected = list.find(item => item.accountId === accountStore.currentAccountId)
+      if (selected) accountStore.currentAccount = selected
     }
 
     accounts.push(...list)
@@ -426,6 +446,8 @@ function getAccountList() {
 
 
 function submit() {
+
+  if (addLoading.value) return
 
   if (!addForm.email) {
     ElMessage({
@@ -455,6 +477,7 @@ function submit() {
   }
 
   if (!verifyToken && (settingStore.settings.addEmailVerify === 0 || (settingStore.settings.addEmailVerify === 2 && settingStore.settings.addVerifyOpen))) {
+    if (turnstileRecoveryAttempted) return
     if (!verifyShow.value) {
       verifyShow.value = true
       nextTick(() => {
@@ -464,12 +487,15 @@ function submit() {
           } catch (e) {
             botJsError.value = true
             console.log('人机验证js加载失败')
+            recoverTurnstile()
           }
         } else {
           window.turnstile.reset('.add-email-turnstile')
         }
       })
-    } else if (!botJsError.value) {
+    } else if (botJsError.value) {
+      recoverTurnstile()
+    } else {
       ElMessage({
         message: t('botVerifyMsg'),
         type: "error",
@@ -482,7 +508,6 @@ function submit() {
   addLoading.value = true
   accountAdd(addForm.email + addForm.suffix, verifyToken).then(account => {
     addLoading.value = false
-    showAdd.value = false
     addForm.email = ''
     accounts.push(account)
     verifyToken = ''
@@ -493,6 +518,7 @@ function submit() {
       plain: true
     })
     verifyShow.value = false
+    showAdd.value = false
     userStore.refreshUserInfo()
   }).catch(res => {
     if (res.code === 400) {
@@ -510,51 +536,33 @@ function submit() {
   })
 }
 </script>
-<style>
-path[fill="#ffdda1"] {
-  fill: #ffdd7d;
-}
-</style>
 <style scoped lang="scss">
 .account-box {
-
-  border-right: 1px solid var(--el-border-color) !important;
-  background-color: var(--el-bg-color);
+  border-right: 1px solid var(--ag-border);
+  background-color: var(--ag-input-bg);
   height: 100%;
   overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
 
   .head-opt {
     display: flex;
     align-items: center;
-    height: 38px;
-    box-shadow: var(--header-actions-border);
-    padding-left: 10px;
-    padding-right: 10px;
-
-    .icon {
-      cursor: pointer;
-    }
-
-    .refresh {
-      margin-left: 10px;
-    }
-
-    .add {
-      margin-left: 2px;
-    }
-
-    .head-opt:not(.add) .refresh {
-      margin-left: 5px;
+    min-height: 48px;
+    padding: 4px 8px 4px 12px;
+    border-bottom: 1px solid var(--ag-border);
+    h2 {
+      flex: 1;
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+      overflow-wrap: anywhere;
     }
   }
 
   .scrollbar {
     width: 100%;
-    height: calc(100% - 38px);
-    overflow: auto;
-    @media (max-width: 767px) {
-      height: calc(100% - 98px);
-    }
+    height: 100%;
 
     .empty {
       display: flex;
@@ -578,20 +586,25 @@ path[fill="#ffdda1"] {
   }
 
   .item {
-    background-color: var(--el-bg-color);
+    background-color: var(--ag-surface);
     border-radius: 8px;
-    padding: 12px 10px;
-    margin-bottom: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
     margin-left: 10px;
     margin-right: 10px;
-    cursor: pointer;
 
     .account {
-      font-weight: 600;
-      margin-bottom: 20px;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 34px;
+      color: var(--ag-text);
+      font-size: 13px;
+      text-align: start;
+      cursor: pointer;
+      span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     }
 
     .opt {
@@ -603,12 +616,7 @@ path[fill="#ffdda1"] {
       .settings {
         display: flex;
         align-items: center;
-        gap: 10px;
-      }
-
-      .send-email {
-        display: flex;
-        align-items: center;
+        gap: 2px;
       }
     }
 
@@ -623,36 +631,57 @@ path[fill="#ffdda1"] {
 
   .item-choose {
     background: var(--choose-account-background);
+    border-color: var(--ag-focus);
+    .account { color: var(--ag-accent-text); font-weight: 600; }
   }
 }
 
-
-.setting-icon {
-  position: relative;
-  top: 6px;
-}
-
-:deep(.el-input-group__append) {
-  padding: 0 !important;
-  padding-left: 8px !important;
-  background: var(--el-bg-color);
-}
-
-:deep(.el-dialog) {
-  width: 400px !important;
-  @media (max-width: 440px) {
-    width: calc(100% - 40px) !important;
-    margin-right: 20px !important;
-    margin-left: 20px !important;
+.account-box.account-sheet {
+  border: 0;
+  background: var(--ag-surface);
+  .head-opt { min-height: 44px; padding: 0 12px; justify-content: flex-end; }
+  .head-opt button, .opt button { width: 44px; height: 44px; }
+  .item {
+    margin: 0 12px;
+    padding: 2px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--ag-border);
+    border-radius: 0;
+    .account { min-height: 48px; font-size: 15px; }
+    .opt { justify-content: flex-end; gap: 2px; }
   }
+  .item-choose { background: var(--ag-accent-soft); border-radius: 8px; }
 }
 
-.select {
-  position: absolute;
-  right: 30px;
-  width: 100px;
-  opacity: 0;
-  pointer-events: none;
+
+.mailbox-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  @media (max-width: 480px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.mailbox-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+
+  label { color: var(--ag-text); font-weight: 600; }
+  :deep(.el-input__wrapper), :deep(.el-select__wrapper) { min-height: 40px; }
+}
+
+.mailbox-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+
+  .el-button { min-width: 76px; min-height: 36px; margin: 0; }
+}
+
+@media (max-width: 767px) {
+  .mailbox-field :deep(.el-input__wrapper), .mailbox-field :deep(.el-select__wrapper),
+  .mailbox-dialog-actions .el-button { min-height: 44px; }
 }
 
 :deep(.el-pagination .el-select) {

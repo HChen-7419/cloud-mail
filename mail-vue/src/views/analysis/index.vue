@@ -2,7 +2,7 @@
   <div v-if="analysisLoading" class="analysis-loading">
     <loading/>
   </div>
-  <el-scrollbar v-else style="height: 100%;">
+  <el-scrollbar v-else class="analysis-scroll" style="height: 100%;">
     <div class="analysis" :key="boxKey">
       <div class="number">
         <div class="number-item">
@@ -665,7 +665,7 @@ function createSendGauge() {
     series: [{
       name: t('sentToday'),
       type: 'gauge',
-      max: 100,
+      max: daySendTotal >= 1000 ? 10000 : daySendTotal >= 100 ? 1000 : 100,
       // 进度条颜色（新增）
       progress: {
         show: true,
@@ -737,8 +737,13 @@ function createSendGauge() {
 }
 </style>
 <style scoped lang="scss">
-.analysis-loading {
+.analysis-loading,
+.analysis-scroll {
   height: 100%;
+  background: var(--ag-surface);
+}
+
+.analysis-loading {
   width: 100%;
   display: flex;
   align-items: center;
@@ -749,7 +754,8 @@ function createSendGauge() {
   height: 100%;
   padding: 20px 20px 30px;
   gap: 20px;
-  background: var(--extra-light-fill);
+  max-width: var(--ag-content-max);
+  margin-inline: auto;
   display: grid;
   grid-auto-rows: min-content;
   @media (max-width: 1024px) {
@@ -760,33 +766,30 @@ function createSendGauge() {
   .title {
     margin-top: 10px;
     margin-left: 15px;
-    font-size: 18px;
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 650;
   }
 
   .number {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
     @media (max-width: 1366px) {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 15px;
     }
-    @media (max-width: 767px) {
-      grid-template-columns: 1fr;
-    }
-
     .number-item {
-      background: var(--el-bg-color);
+      background: var(--ag-input-bg);
       border-radius: 8px;
       border: 1px solid var(--el-border-color);
-      padding: 21px 20px;
+      padding: 14px;
 
       .top {
         display: grid;
         justify-content: space-between;
         align-content: center;
-        grid-template-columns: auto auto;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px;
 
         .left {
           display: grid;
@@ -794,7 +797,9 @@ function createSendGauge() {
           grid-auto-rows: min-content;
 
           > div:first-child {
-            font-size: 15px;
+            font-size: 13px;
+            color: var(--ag-text-muted);
+            overflow-wrap: anywhere;
           }
 
           > div:last-child {
@@ -811,14 +816,9 @@ function createSendGauge() {
           align-items: center;
 
           .count-icon {
-            top: 3px;
-            position: relative;
             display: grid;
             align-items: center;
-            padding: 14px;
-            border-radius: 8px;
-            background: var(--el-color-primary-light-9);
-            color: var(--el-color-primary);
+            color: var(--ag-accent-text);
           }
         }
 
@@ -826,23 +826,23 @@ function createSendGauge() {
 
       .delete-ratio {
         width: 100%;
-        display: grid;
-        grid-template-columns:  auto auto;
+        display: flex;
+        flex-wrap: wrap;
         justify-content: start;
-        gap: 20px;
+        gap: 0 12px;
         padding-top: 5px;
-        font-size: 14px;
+        font-size: 12px;
 
         .normal {
           width: fit-content;
-          color: var(--el-color-success);
+          color: var(--ag-text);
           font-weight: bold;;
           margin-left: 3px;
         }
 
         .deleted {
           width: fit-content;
-          color: var(--el-color-danger);
+          color: var(--ag-danger-text);
           font-weight: bold;;
           margin-left: 3px;
         }
@@ -853,10 +853,10 @@ function createSendGauge() {
 
   .picture {
     display: grid;
-    grid-template-columns: 500px 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 20px;
-    @media (max-width: 1620px) {
-      grid-template-columns: 1fr;
+    @media (max-width: 1024px) {
+      grid-template-columns: minmax(0, 1fr);
     }
     @media (max-width: 1024px) {
       gap: 15px;
@@ -878,14 +878,14 @@ function createSendGauge() {
       }
 
       .sender-pie {
-        height: 350px;
+        height: 330px;
         @media (max-width: 767px) {
           height: 200px;
         }
       }
 
       .increase-line {
-        height: 350px;
+        height: 330px;
         @media (max-width: 767px) {
           height: 280px;
         }
@@ -895,10 +895,10 @@ function createSendGauge() {
 
   .picture-cs {
     display: grid;
-    grid-template-columns: 1fr 500px;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 20px;
-    @media (max-width: 1620px) {
-      grid-template-columns: 1fr;
+    @media (max-width: 1024px) {
+      grid-template-columns: minmax(0, 1fr);
       gap: 15px;
     }
 
@@ -908,14 +908,14 @@ function createSendGauge() {
       border: 1px solid var(--el-border-color);
 
       .send-count {
-        height: 350px;
+        height: 330px;
         @media (max-width: 767px) {
           height: 320px;
         }
       }
 
       .email-column {
-        height: 350px;
+        height: 330px;
         @media (max-width: 767px) {
           height: 250px;
         }
