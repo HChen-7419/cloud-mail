@@ -83,3 +83,10 @@ pnpm --dir mail-worker test
 感谢原作者 @aslost 创建 Cloud Mail，并开放了自托管邮件服务的实现。[原作者主页](https://github.com/aslost) · [上游仓库](https://github.com/maillab/cloud-mail)
 
 这个 Fork 由 [HChen-7419](https://github.com/HChen-7419) 维护，沿用上游的 [MIT 许可证](LICENSE)。
+
+---
+
+<p align="center">
+  <strong>保持好奇 無限进步</strong><br>
+  <sub>Built with intention. Refined through use.</sub>
+</p>
