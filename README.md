@@ -11,6 +11,11 @@ Apple Glass 界面，为手机重做收件箱、读信和写信。</p>
   <a href="README-ja.md">日本語</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/HChen-7419/cloud-mail">Henry 的优化版</a> ·
+  <a href="https://github.com/maillab/cloud-mail">原作者的仓库</a>
+</p>
+
 ## 这个 Fork 改了什么
 
 本版基于 [maillab/cloud-mail](https://github.com/maillab/cloud-mail) `v3.6.0`。多邮箱、星标、附件、发信和转发是上游已有的能力；这个 Fork 改造的是**日常操作体验**和**带附件邮件的入库流程**。
