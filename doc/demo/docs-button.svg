@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="368" height="88" viewBox="0 0 368 88">
+  <rect width="368" height="88" rx="44" fill="#0666d5"/>
+  <g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M70 34c-5-5-12-6-18-3v25c6-3 13-2 18 2 5-4 12-5 18-2V31c-6-3-13-2-18 3v24"/>
+    <path d="M292 44h24m-10-10 10 10-10 10"/>
+  </g>
+  <text x="104" y="55" fill="#fff" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700">&#x67E5;&#x770B;&#x9879;&#x76EE;&#x6587;&#x6863;</text>
+</svg>

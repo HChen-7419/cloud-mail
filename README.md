@@ -4,7 +4,7 @@
 Apple Glass 界面，为手机重做收件箱、读信和写信。</p>
 
 <p align="center">
-  <strong><a href="https://docs.098555.xyz/cloud-mail/">查看 Cloud Mail 文档 →</a></strong><br>
+  <a href="https://docs.098555.xyz/cloud-mail/"><img src="doc/demo/docs-button.svg" width="240" alt="查看项目文档"></a><br>
   <sub>部署、升级和使用教程统一在文档站维护。</sub>
 </p>
 
