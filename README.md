@@ -4,9 +4,13 @@
 Apple Glass 界面，为手机重做收件箱、读信和写信。</p>
 
 <p align="center">
+  <strong><a href="https://docs.098555.xyz/cloud-mail/">查看 Cloud Mail 文档 →</a></strong><br>
+  <sub>部署、升级和使用教程统一在文档站维护。</sub>
+</p>
+
+<p align="center">
   <a href="#这个-fork-改了什么">本版改动</a> ·
   <a href="#界面预览">界面预览</a> ·
-  <a href="#部署与升级">部署与升级</a> ·
   <a href="README-en.md">English</a> ·
   <a href="README-ja.md">日本語</a>
 </p>
@@ -57,31 +61,6 @@ Apple Glass 界面，为手机重做收件箱、读信和写信。</p>
   <a href="doc/demo/app-mailboxes-mobile.jpg"><img src="doc/demo/app-mailboxes-mobile.jpg" width="37%" alt="手机邮箱切换：从底部弹出邮箱列表"></a>
   <br><sub>写信 · 底部切换邮箱</sub>
 </p>
-
-## 部署与升级
-
-**新部署**：按[上游部署文档](https://docs.skymail.ink)配置 Cloudflare Worker、域名、邮件路由、数据存储和密钥。本仓库保留上游的部署架构。
-
-**已有部署**：先备份 D1、KV 和实际使用的附件存储；升级时保留原有资源绑定、站点域名和收信路由。建议在隔离环境验证迁移，再用原账号检查登录、旧邮件、历史附件及新邮件收发。
-
-> [!IMPORTANT]
-> 本 Fork 相对 `v3.6.0` 没有新增数据库结构变更，但从 `v3.0.0` 等较旧版本升级仍需执行上游的增量迁移。切换前也要核对新版实时推送依赖的 `ws` / `MailHub` Durable Object 绑定，不能只替换前端文件。
-
-## 本地开发
-
-[`mail-vue`](mail-vue/) 是 Vue 前端，[`mail-worker`](mail-worker/) 是 Cloudflare Worker 后端。使用 Node.js 24 和 pnpm，在仓库根目录运行：
-
-```sh
-# 前端构建
-pnpm --dir mail-vue install --frozen-lockfile
-pnpm --dir mail-vue build
-
-# 本地收信集成测试，使用临时 D1 和 R2
-pnpm --dir mail-worker install --frozen-lockfile
-pnpm --dir mail-worker test
-```
-
-运行 `pnpm --dir mail-vue dev` 启动前端预览。登录和邮件功能需要单独运行本地 Worker；前端默认连接 `http://127.0.0.1:8787/api`。
 
 ## 致谢
 
